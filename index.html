@@ -1,1 +1,2580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+  <title>DyaGes | Simultaneous Dyadic Gesture Generation</title>
+
+  <meta name="description"
+    content="DyaGes jointly generates coordinated hand-body gestures for two interlocutors from conversational audio and individual style motion references.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+
+  <link rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+  <style>
+    :root {
+      --bg: #f8f9fd;
+      --surface: #ffffff;
+      --soft: #f1f4fb;
+      --glass: rgba(255,255,255,.82);
+      --text: #121b33;
+      --muted: #64718a;
+      --line: rgba(100,116,139,.17);
+      --blue: #2563eb;
+      --purple: #8b5cf6;
+      --cyan: #0891b2;
+      --accent: #6246e5;
+      --highlight: #eef0ff;
+      --shadow: 0 16px 55px rgba(38,48,100,.07);
+      --gradient: linear-gradient(115deg,#2563eb,#7651ed 55%,#a855f7);
+      --radius: 26px;
+      --width: 1160px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #090e1b;
+      --surface: #111a2c;
+      --soft: #192338;
+      --glass: rgba(9,14,27,.84);
+      --text: #edf2ff;
+      --muted: #a4b2cb;
+      --line: rgba(166,181,214,.15);
+      --blue: #70a5ff;
+      --purple: #b59aff;
+      --cyan: #52d4ed;
+      --accent: #a998ff;
+      --highlight: #25264c;
+      --shadow: 0 20px 60px rgba(0,0,0,.2);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 100px;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", sans-serif;
+      line-height: 1.75;
+      transition: background .3s, color .3s;
+    }
+
+    h1,h2,h3,h4,p {
+      margin: 0;
+    }
+
+    h1,h2,h3 {
+      font-family: "Space Grotesk",sans-serif;
+      line-height: 1.2;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    img,video {
+      display: block;
+      width: 100%;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    summary:focus-visible {
+      outline: 3px solid var(--blue);
+      outline-offset: 5px;
+    }
+
+    ::selection {
+      background: #d7ceff;
+      color: #202050;
+    }
+
+    .container {
+      width: min(var(--width),calc(100% - 44px));
+      margin: auto;
+    }
+
+    .gradient-text {
+      background: var(--gradient);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+    }
+
+    /* Navigation */
+
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--glass);
+      backdrop-filter: blur(22px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .nav-inner {
+      min-height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .logo {
+      font-family: "Space Grotesk",sans-serif;
+      font-size: 27px;
+      font-weight: 700;
+      letter-spacing: -1.5px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-symbol {
+      display: flex;
+      align-items: center;
+      width: 36px;
+    }
+
+    .logo-symbol i {
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      background: #2563eb;
+      flex-shrink: 0;
+    }
+
+    .logo-symbol i:last-child {
+      margin-left: -10px;
+      background: #9660f0;
+      opacity: .85;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 30px;
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 14px;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
+      color: var(--accent);
+    }
+
+    .icon-button {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      border-radius: 50%;
+      width: 42px;
+      height: 42px;
+      display: inline-grid;
+      place-items: center;
+      transition: .25s;
+    }
+
+    .icon-button:hover {
+      transform: translateY(-3px);
+      color: var(--accent);
+    }
+
+    #progress {
+      height: 3px;
+      width: 0;
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      background: var(--gradient);
+    }
+
+    /* Hero */
+
+    .hero {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      padding: 85px 0 64px;
+      text-align: center;
+    }
+
+    .hero::before,
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 650px;
+      height: 650px;
+      border-radius: 50%;
+      filter: blur(60px);
+      z-index: -2;
+      opacity: .16;
+      animation: float 12s ease-in-out infinite alternate;
+    }
+
+    .hero::before {
+      background: #5e9aff;
+      left: -230px;
+      top: -230px;
+    }
+
+    .hero::after {
+      background: #b98aff;
+      right: -230px;
+      bottom: -180px;
+      animation-delay: -6s;
+    }
+
+    @keyframes float {
+      from {
+        transform: translate(0,0) scale(1);
+      }
+      to {
+        transform: translate(60px,45px) scale(1.12);
+      }
+    }
+
+    .hero-grid {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background-image:
+        linear-gradient(var(--line) 1px, transparent 1px),
+        linear-gradient(90deg,var(--line) 1px,transparent 1px);
+      background-size: 55px 55px;
+      opacity: .34;
+      mask-image: radial-gradient(ellipse,black,transparent 75%);
+    }
+
+    .hero-name {
+      font-size: clamp(72px,11vw,142px);
+      font-weight: 700;
+      letter-spacing: -.08em;
+      line-height: 1.1;
+      display: inline-block;
+      padding: 0 .1em .08em 0;
+      background-size: 180% 180%;
+      animation: gradientMove 7s ease infinite;
+    }
+
+    @keyframes gradientMove {
+      0%,100% {background-position: 0% 50%}
+      50% {background-position: 100% 50%}
+    }
+
+    .hero-title {
+      max-width: 930px;
+      margin: 12px auto 24px;
+      font-size: clamp(30px,4.4vw,55px);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -.045em;
+      text-wrap: balance;
+    }
+
+    .hero-description {
+      max-width: 780px;
+      margin: auto;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1.8;
+      text-wrap: pretty;
+    }
+
+    .authors {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 24px;
+      margin-top: 34px;
+      font-weight: 600;
+      font-size: 18px;
+    }
+
+    .authors a {
+      color: var(--blue);
+      transition: .2s;
+    }
+
+    .authors a:hover {
+      color: var(--purple);
+      text-decoration: underline;
+      text-underline-offset: 5px;
+    }
+
+    sup {
+      font-size: .68em;
+      color: var(--accent);
+      margin-left: 2px;
+    }
+
+    .affiliations {
+      margin: 12px auto 0;
+      max-width: 940px;
+      color: var(--muted);
+      font-size: 14px;
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px 22px;
+    }
+
+    .emails {
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 13px;
+      margin-top: 32px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 13px 23px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 100px;
+      font-weight: 600;
+      font-size: 15px;
+      transition: .25s;
+      box-shadow: 0 5px 15px rgba(22,35,80,.035);
+    }
+
+    .btn:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 10px 25px rgba(83,68,200,.15);
+      border-color: var(--purple);
+    }
+
+    .btn.primary {
+      color: white;
+      background: var(--gradient);
+      border-color: transparent;
+      box-shadow: 0 8px 26px rgba(92,75,220,.25);
+    }
+
+    /* Sections */
+
+    section {
+      margin-bottom: 90px;
+    }
+
+    .section-heading {
+      text-align: center;
+      margin: 0 auto 34px;
+      max-width: 800px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .section-heading h2 {
+      font-size: clamp(32px,4.5vw,47px);
+      letter-spacing: -.045em;
+      margin-bottom: 14px;
+    }
+
+    .section-heading p {
+      color: var(--muted);
+      font-size: 17px;
+      line-height: 1.8;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .reveal {
+      transition: opacity .7s ease, transform .7s ease;
+    }
+
+    .js .reveal {
+      opacity: 0;
+      transform: translateY(28px);
+    }
+
+    .js .reveal.visible {
+      opacity: 1;
+      transform: none;
+    }
+
+    /* Teaser */
+
+    .teaser {
+      position: relative;
+      padding: 2px;
+      border-radius: 30px;
+      background: linear-gradient(130deg,
+        rgba(37,99,235,.5),
+        rgba(139,92,246,.1),
+        rgba(139,92,246,.5));
+      box-shadow: 0 25px 65px rgba(69,75,155,.12);
+    }
+
+    .teaser-inner {
+      background: var(--surface);
+      border-radius: 28px;
+      overflow: hidden;
+    }
+
+    .teaser-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 28px;
+      gap: 14px;
+    }
+
+    .participant {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      display: inline-block;
+      border-radius: 50%;
+      background: var(--blue);
+      box-shadow: 0 0 12px rgba(37,99,235,.4);
+    }
+
+    .dot.purple {
+      background: var(--purple);
+      box-shadow: 0 0 12px rgba(139,92,246,.4);
+    }
+
+    .wave {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 32px;
+    }
+
+    .wave span {
+      width: 3px;
+      height: 7px;
+      border-radius: 8px;
+      animation: sound 1.2s ease-in-out infinite alternate;
+    }
+
+    @keyframes sound {
+      from { transform: scaleY(.5); }
+      to { transform: scaleY(1.7); }
+    }
+
+    .teaser-image {
+      padding: 12px;
+      background: white;
+    }
+
+    .zoomable {
+      cursor: zoom-in;
+      transition: transform .35s;
+    }
+
+    .zoomable:hover {
+      transform: scale(1.012);
+    }
+
+    .caption {
+      padding: 22px 30px;
+      line-height: 1.8;
+      color: var(--muted);
+      font-size: 15px;
+      border-top: 1px solid var(--line);
+    }
+
+    .caption strong {
+      color: var(--text);
+    }
+
+    /* Metrics */
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4,1fr);
+      gap: 18px;
+      margin-top: 26px;
+    }
+
+    .metric {
+      padding: 28px 15px;
+      text-align: center;
+      border-radius: 22px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      transition: .3s;
+    }
+
+    .metric:hover {
+      transform: translateY(-6px);
+      box-shadow: var(--shadow);
+    }
+
+    .metric-value {
+      display: block;
+      font-family: "Space Grotesk",sans-serif;
+      font-size: clamp(30px,4vw,46px);
+      font-weight: 700;
+      letter-spacing: -.045em;
+      line-height: 1.3;
+    }
+
+    .metric-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+
+    .metric-note {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 3px;
+    }
+
+    /* Video */
+
+    .video-frame {
+      background: #090f20;
+      padding: 12px;
+      border-radius: 26px;
+      box-shadow: 0 25px 65px rgba(8,19,50,.18);
+    }
+
+    .video-frame video {
+      border-radius: 17px;
+      background: #090f20;
+      aspect-ratio: 16/9;
+      object-fit: contain;
+    }
+
+    .video-note {
+      text-align: center;
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* Highlights */
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2,1fr);
+      gap: 20px;
+    }
+
+    .feature {
+      position: relative;
+      overflow: hidden;
+      padding: 34px;
+      transition: .3s;
+    }
+
+    .feature:hover {
+      transform: translateY(-5px);
+      border-color: var(--purple);
+    }
+
+    .feature::after {
+      content: "";
+      position: absolute;
+      height: 160px;
+      width: 160px;
+      border-radius: 50%;
+      right: -70px;
+      top: -80px;
+      background: var(--tint);
+      opacity: .09;
+    }
+
+    .feature-icon {
+      width: 54px;
+      height: 54px;
+      display: grid;
+      place-items: center;
+      border-radius: 16px;
+      background: color-mix(in srgb,var(--tint) 12%,transparent);
+      color: var(--tint);
+      font-size: 23px;
+      margin-bottom: 24px;
+    }
+
+    .feature h3 {
+      margin-bottom: 12px;
+      font-size: 23px;
+      letter-spacing: -.03em;
+    }
+
+    .feature p {
+      font-size: 15px;
+      color: var(--muted);
+    }
+
+    /* Abstract */
+
+    .abstract {
+      padding: clamp(26px,5vw,60px);
+      position: relative;
+    }
+
+    .abstract::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: var(--gradient);
+    }
+
+    .abstract p {
+      font-size: 17px;
+      line-height: 2;
+      text-align: left;
+    }
+
+    .abstract p+p {
+      margin-top: 20px;
+    }
+
+    .abstract strong {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Framework */
+
+    .framework-image {
+      padding: 20px;
+      background: white;
+      overflow: hidden;
+    }
+
+    .stages {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-top: 22px;
+    }
+
+    .stage {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 28px;
+    }
+
+    .stage-label {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      color: var(--blue);
+      background: color-mix(in srgb,var(--blue) 10%,transparent);
+      border-radius: 8px;
+      padding: 5px 12px;
+      margin-bottom: 16px;
+    }
+
+    .stage:last-child .stage-label {
+      color: var(--purple);
+      background: color-mix(in srgb,var(--purple) 10%,transparent);
+    }
+
+    .stage h3 {
+      font-size: 22px;
+      margin-bottom: 12px;
+      letter-spacing: -.025em;
+    }
+
+    .stage p {
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    /* Results */
+
+    .tabs {
+      background: var(--soft);
+      display: flex;
+      padding: 5px;
+      border-radius: 100px;
+      width: fit-content;
+      margin: 0 auto 25px;
+      gap: 4px;
+      max-width: 100%;
+    }
+
+    .tab {
+      padding: 11px 22px;
+      background: transparent;
+      border: none;
+      border-radius: 100px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      transition: .2s;
+    }
+
+    .tab.active {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: 0 3px 12px rgba(0,0,0,.08);
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    th,td {
+      text-align: center;
+      padding: 18px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: left;
+      padding-left: 25px;
+    }
+
+    thead tr:first-child th {
+      background: var(--soft);
+      font-size: 14px;
+    }
+
+    thead tr:last-child th {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .group-one {
+      color: var(--blue);
+    }
+
+    .group-two {
+      color: var(--purple);
+    }
+
+    .group-pair {
+      color: var(--cyan);
+    }
+
+    tbody tr {
+      transition: background .2s;
+    }
+
+    tbody tr:hover {
+      background: var(--soft);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .ours {
+      color: var(--accent);
+      background: var(--highlight);
+      font-weight: 700;
+    }
+
+    .reference {
+      color: var(--muted);
+    }
+
+    .result-note {
+      padding: 22px 27px;
+      font-size: 14px;
+      line-height: 1.8;
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+    }
+
+    .result-note strong {
+      color: var(--text);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    /* Interactive comparison */
+
+    .comparison {
+      margin-top: 24px;
+      padding: 32px;
+    }
+
+    .comparison h3 {
+      font-size: 23px;
+      letter-spacing: -.03em;
+    }
+
+    .comparison p {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 155px 1fr 80px;
+      gap: 16px;
+      align-items: center;
+      margin-top: 23px;
+      font-size: 14px;
+    }
+
+    .bar-track {
+      background: var(--soft);
+      border-radius: 20px;
+      height: 15px;
+      overflow: hidden;
+    }
+
+    .bar {
+      width: var(--amount);
+      height: 100%;
+      border-radius: 20px;
+      background: #a5b2ca;
+      transition: width 1s ease;
+    }
+
+    .bar.ours-bar {
+      background: var(--gradient);
+    }
+
+    .bar-value {
+      text-align: right;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* User study */
+
+    .study-info {
+      display: grid;
+      grid-template-columns: repeat(3,1fr);
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    .study-item {
+      padding: 25px;
+      text-align: center;
+    }
+
+    .study-item h3 {
+      font-size: 36px;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .study-item p {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .study-description {
+      margin-top: 22px;
+      color: var(--muted);
+      line-height: 1.9;
+      font-size: 16px;
+    }
+
+    /* Demo gallery */
+
+    .demo-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .demo-choice {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 11px 24px;
+      border-radius: 14px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      transition: .25s;
+    }
+
+    .demo-choice.active {
+      background: var(--gradient);
+      color: white;
+      border-color: transparent;
+    }
+
+    .demo-choice:hover {
+      transform: translateY(-3px);
+    }
+
+    .demo-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      margin-top: 20px;
+    }
+
+    .demo-bottom p {
+      color: var(--muted);
+      font-size: 15px;
+      text-align: center;
+    }
+
+    /* Citation */
+
+    .citation {
+      background: #111a30;
+      color: #e2e8f0;
+      padding: 28px;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .citation-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .citation-top span {
+      color: #a8b8da;
+      font-size: 14px;
+    }
+
+    .copy-btn {
+      color: #e2e8f0;
+      background: rgba(255,255,255,.09);
+      border: 1px solid rgba(255,255,255,.13);
+      border-radius: 10px;
+      padding: 8px 15px;
+      font-size: 13px;
+    }
+
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 14px;
+      line-height: 1.9;
+      font-family: Consolas,monospace;
+      color: #d6e0ff;
+    }
+
+    /* Footer */
+
+    footer {
+      text-align: center;
+      padding: 40px 20px 55px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    footer .logo {
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    footer a:hover {
+      color: var(--accent);
+    }
+
+    #backTop {
+      position: fixed;
+      bottom: 26px;
+      right: 26px;
+      z-index: 80;
+      opacity: 0;
+      visibility: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    #backTop.show {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    /* Image viewer */
+
+    dialog {
+      border: 0;
+      padding: 15px;
+      border-radius: 20px;
+      max-width: 95vw;
+      max-height: 95vh;
+      background: white;
+      position: fixed;
+    }
+
+    dialog::backdrop {
+      background: rgba(8,12,25,.85);
+      backdrop-filter: blur(8px);
+    }
+
+    dialog img {
+      width: auto;
+      max-width: 90vw;
+      max-height: 80vh;
+      object-fit: contain;
+    }
+
+    #closeViewer {
+      background: #121b33;
+      color: white;
+      position: absolute;
+      top: 12px;
+      right: 12px;
+    }
+
+    .missing-media {
+      padding: 55px 24px;
+      text-align: center;
+      background: var(--soft);
+      color: var(--muted);
+      border-radius: 16px;
+      font-size: 14px;
+    }
+
+    /* Responsive */
+
+    @media(max-width: 850px) {
+      .nav-links {
+        gap: 17px;
+        font-size: 13px;
+      }
+
+      .metrics {
+        grid-template-columns: repeat(2,1fr);
+      }
+
+      .hero {
+        padding: 65px 0 45px;
+      }
+
+      .feature-grid,
+      .stages {
+        grid-template-columns: 1fr;
+      }
+
+      section {
+        margin-bottom: 65px;
+      }
+    }
+
+    @media(max-width: 650px) {
+      .container {
+        width: calc(100% - 30px);
+      }
+
+      .nav-inner {
+        min-height: 62px;
+      }
+
+      .nav-links {
+        display: none;
+      }
+
+      .hero-name {
+        font-size: 78px;
+      }
+
+      .hero-title {
+        font-size: 32px;
+      }
+
+      .hero-description {
+        font-size: 16px;
+      }
+
+      .authors {
+        font-size: 16px;
+        gap: 8px 16px;
+      }
+
+      .affiliations {
+        flex-direction: column;
+        font-size: 13px;
+      }
+
+      .btn {
+        padding: 11px 17px;
+        font-size: 14px;
+      }
+
+      .actions {
+        gap: 9px;
+      }
+
+      .wave {
+        display: none;
+      }
+
+      .teaser-top {
+        padding: 18px;
+      }
+
+      .participant {
+        font-size: 12px;
+      }
+
+      .caption {
+        padding: 18px;
+        font-size: 14px;
+      }
+
+      .metric {
+        padding: 20px 10px;
+      }
+
+      .metric-value {
+        font-size: 31px;
+      }
+
+      .metrics {
+        gap: 10px;
+      }
+
+      .metric-title {
+        font-size: 13px;
+      }
+
+      .feature {
+        padding: 24px;
+      }
+
+      .abstract p {
+        font-size: 15px;
+        line-height: 1.85;
+      }
+
+      .study-info {
+        gap: 8px;
+      }
+
+      .study-item {
+        padding: 18px 6px;
+      }
+
+      .study-item h3 {
+        font-size: 26px;
+      }
+
+      .study-item p {
+        font-size: 12px;
+      }
+
+      .framework-image {
+        padding: 8px;
+      }
+
+      .demo-choice {
+        padding: 9px 14px;
+      }
+
+      .comparison {
+        padding: 20px;
+      }
+
+      .bar-row {
+        grid-template-columns: 95px 1fr 54px;
+        gap: 8px;
+        font-size: 11px;
+      }
+
+      .tab {
+        padding: 10px 15px;
+        font-size: 13px;
+      }
+
+      .citation {
+        padding: 20px;
+      }
+
+      pre {
+        font-size: 12px;
+      }
+    }
+
+    @media(prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+      }
+
+      .js .reveal {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  </style>
+</head>
+
+<body id="top">
+
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="container nav-inner">
+
+      <a class="logo" href="#top">
+        <span class="logo-symbol" aria-hidden="true">
+          <i></i><i></i>
+        </span>
+        <span class="gradient-text">DyaGes</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="#overview">Overview</a>
+        <a href="#abstract">Abstract</a>
+        <a href="#method">Method</a>
+        <a href="#results">Results</a>
+        <a href="#demos">Demos</a>
+        <a href="#citation">BibTeX</a>
+      </div>
+
+      <button class="icon-button" id="themeToggle"
+        aria-label="Toggle dark mode">
+        <i class="fa-solid fa-moon"></i>
+      </button>
+
+    </div>
+
+    <div id="progress"></div>
+  </nav>
+
+  <!-- Hero -->
+  <header class="hero">
+
+    <div class="hero-grid"></div>
+
+    <div class="container">
+
+      <h1>
+        <span class="hero-name gradient-text">DyaGes</span>
+        <span class="hero-title" style="display:block">
+          A Unified Model for Simultaneous
+          Dyadic Gesture Generation
+        </span>
+      </h1>
+
+      <p class="hero-description">
+        DyaGes generates coordinated hand and body gestures for
+        both participants in a conversation, using their speech
+        and individual motion style references.
+      </p>
+
+      <div class="authors">
+
+        <span>
+          <a href="https://www.mpi.nl/people/liu-lanmiao"
+            target="_blank" rel="noopener">Lanmiao Liu</a><sup>1,2,3</sup>
+        </span>
+
+        <span>
+          <a href="https://esamghaleb.github.io/"
+            target="_blank" rel="noopener">Esam Ghaleb</a><sup>1,2</sup>
+        </span>
+
+        <span>
+          <a href="https://www.mpi.nl/people/ozyurek-asli"
+            target="_blank" rel="noopener">Aslı Özyürek</a><sup>1,2</sup>
+        </span>
+
+        <span>
+          <a href="https://www.uu.nl/staff/ZYumak"
+            target="_blank" rel="noopener">Zerrin Yumak</a><sup>3</sup>
+        </span>
+
+      </div>
+
+      <div class="affiliations">
+        <span><sup>1</sup> Max Planck Institute for Psycholinguistics</span>
+        <span><sup>2</sup> Donders Institute for Brain, Cognition and Behaviour</span>
+        <span><sup>3</sup> Utrecht University</span>
+      </div>
+
+      <div class="emails">
+        {lanmiao.liu, esam.ghaleb, asli.ozyurek}@mpi.nl
+        &nbsp; · &nbsp; z.yumak@uu.nl
+      </div>
+
+      <div class="actions">
+
+        <a class="btn primary" href="resources/DyaGes.pdf"
+          target="_blank" rel="noopener">
+          <i class="fa-solid fa-file-pdf"></i>
+          Paper
+        </a>
+
+        <!-- Add your public GitHub repository when available.
+        <a class="btn" href="YOUR_GITHUB_URL"
+          target="_blank" rel="noopener">
+          <i class="fa-brands fa-github"></i>
+          Code
+        </a>
+        -->
+
+        <a class="btn" href="#overview">
+          <i class="fa-solid fa-circle-play"></i>
+          Method Video
+        </a>
+
+        <a class="btn" href="#demos">
+          <i class="fa-solid fa-film"></i>
+          Demo Videos
+        </a>
+
+        <a class="btn" href="#citation">
+          <i class="fa-solid fa-quote-left"></i>
+          BibTeX
+        </a>
+
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- Figure 1 -->
+    <section class="reveal">
+
+      <div class="teaser">
+        <div class="teaser-inner">
+
+          <div class="teaser-top">
+
+            <div class="participant">
+              <span class="dot"></span>
+              Interlocutor 1
+            </div>
+
+            <div class="wave" id="wave" aria-hidden="true"></div>
+
+            <div class="participant">
+              <span class="dot purple"></span>
+              Interlocutor 2
+            </div>
+
+          </div>
+
+          <div class="teaser-image">
+            <img class="zoomable"
+              src="resources/teaser.png"
+              alt="DyaGes generates coordinated gestures for two interlocutors">
+          </div>
+
+          <div class="caption">
+            <strong>Simultaneous dyadic gesture generation.</strong>
+            Given conversational audio and individual style motion
+            references, DyaGes jointly synthesizes expressive hand-body
+            movements for both interlocutors while preserving their
+            distinct motion characteristics and conversational coordination.
+          </div>
+
+        </div>
+      </div>
+
+      <div class="metrics">
+
+        <div class="metric">
+          <span class="metric-value gradient-text">0.363</span>
+          <div class="metric-title">FGD ↓</div>
+          <div class="metric-note">Interlocutor 1</div>
+        </div>
+
+        <div class="metric">
+          <span class="metric-value gradient-text">0.358</span>
+          <div class="metric-title">FGD ↓</div>
+          <div class="metric-note">Interlocutor 2</div>
+        </div>
+
+        <div class="metric">
+          <span class="metric-value gradient-text">0.734</span>
+          <div class="metric-title">P-FD ↓</div>
+          <div class="metric-note">Dyadic interaction</div>
+        </div>
+
+        <div class="metric">
+          <span class="metric-value gradient-text">+11.56%</span>
+          <div class="metric-title">Δ<sub>User</sub> ↑</div>
+          <div class="metric-note">User-conditioning gain</div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Method video -->
+    <section id="overview" class="reveal">
+
+      <div class="section-heading">
+        <span class="eyebrow">Overview</span>
+        <h2>See <span class="gradient-text">DyaGes</span> in action</h2>
+
+        <p>
+          Explore how conversational audio and motion references
+          guide the simultaneous generation of gestures for two people.
+        </p>
+      </div>
+
+      <div class="video-frame">
+        <video controls playsinline preload="metadata"
+          aria-label="DyaGes method overview"
+          poster="resources/teaser.png"
+          src="video/narrative_video_2.mp4">
+          Your browser does not support HTML video.
+        </video>
+      </div>
+
+      <p class="video-note">
+        <i class="fa-solid fa-headphones"></i>
+        Enable audio to observe how gestures correspond to speech
+        and changes in conversational turns.
+      </p>
+
+    </section>
+
+    <!-- Highlights -->
+    <section class="reveal">
+
+      <div class="section-heading">
+        <span class="eyebrow">Key contributions</span>
+
+        <h2>
+          Modeling both sides of
+          <span class="gradient-text">a conversation</span>
+        </h2>
+      </div>
+
+      <div class="feature-grid">
+
+        <article class="card feature" style="--tint:#397af0">
+
+          <div class="feature-icon">
+            <i class="fa-solid fa-people-arrows"></i>
+          </div>
+
+          <h3>Joint Dyadic Generation</h3>
+
+          <p>
+            A unified framework generates both interlocutors'
+            gestures simultaneously from conversational audio
+            and style references, without requiring observed
+            motion from the target conversation at inference.
+          </p>
+
+        </article>
+
+        <article class="card feature" style="--tint:#9061ed">
+
+          <div class="feature-icon">
+            <i class="fa-solid fa-layer-group"></i>
+          </div>
+
+          <h3>Independent Motion Representations</h3>
+
+          <p>
+            Two independently trained RVQ-VAEs learn separate
+            latent representations of holistic hand-body motion,
+            preserving individual gesture characteristics and
+            subtle feedback movements.
+          </p>
+
+        </article>
+
+        <article class="card feature" style="--tint:#0ba2ae">
+
+          <div class="feature-icon">
+            <i class="fa-solid fa-shuffle"></i>
+          </div>
+
+          <h3>Interaction-Aware Fusion</h3>
+
+          <p>
+            Successive cross-attention operations integrate
+            acoustic features from both participants in
+            complementary orders, capturing evolving conversational
+            dependencies without explicit role switching.
+          </p>
+
+        </article>
+
+        <article class="card feature" style="--tint:#eb8b38">
+
+          <div class="feature-icon">
+            <i class="fa-solid fa-cubes"></i>
+          </div>
+
+          <h3>Depth-Wise Autoregressive RVQ</h3>
+
+          <p>
+            Motion representations are progressively refined across
+            residual quantization levels. Temporal positions are
+            predicted in parallel within each level, and differentiable
+            codebook expectations produce continuous motion latents.
+          </p>
+
+        </article>
+
+      </div>
+    </section>
+
+    <!-- Abstract -->
+    <section class="reveal" id="abstract">
+
+      <div class="section-heading">
+        <span class="eyebrow">Research</span>
+        <h2>Abstract</h2>
+      </div>
+
+      <div class="card abstract">
+
+        <p>
+          Dyadic gesture generation requires jointly synthesizing the
+          motions of two interlocutors while preserving individual
+          motion characteristics and conversational coordination.
+          Although existing speech-driven gesture synthesis methods
+          have achieved realistic single-person motion, many dyadic
+          approaches focus on predicting one participant’s motion
+          rather than generating both motion streams together.
+          To address this limitation, we propose
+          <strong>DyaGes</strong>, a unified two-stage framework
+          that jointly generates coordinated gestures for both
+          interlocutors from conversational audio and their respective
+          style motion references.
+        </p>
+
+        <p>
+          In the first stage, we independently train two residual vector
+          quantized variational autoencoders (RVQ-VAEs) to learn separate
+          representations of holistic hand-body motion for both
+          interlocutors. In the second stage, a
+          <strong>shared dyadic Transformer</strong> jointly predicts
+          both motion streams within their respective latent spaces.
+          An <strong>interaction-aware fusion module</strong> integrates
+          complementary interlocutor-ordered acoustic contexts through
+          successive cross-attention operations to model evolving
+          conversational dependencies.
+        </p>
+
+        <p>
+          Furthermore, a <strong>depth-wise autoregressive RVQ
+          generation mechanism</strong> models dependencies across
+          residual quantization levels to progressively refine
+          fine-grained hand-body motion representations while
+          predicting temporal positions within each level in parallel.
+          Differentiable codebook expectations construct continuous
+          motion latents, which are decoded into both interlocutors’
+          motion streams through their corresponding frozen decoders.
+          Extensive experiments and a user study demonstrate that
+          DyaGes outperforms state-of-the-art methods on the
+          Seamless Interaction dataset.
+        </p>
+
+      </div>
+    </section>
+
+    <!-- Framework -->
+    <section class="reveal" id="method">
+
+      <div class="section-heading">
+
+        <span class="eyebrow">Methodology</span>
+
+        <h2>
+          A unified
+          <span class="gradient-text">two-stage framework</span>
+        </h2>
+
+        <p>
+          Independent motion representations preserve individual style.
+          A shared Transformer coordinates the two motion streams.
+        </p>
+
+      </div>
+
+      <div class="card">
+
+        <div class="framework-image">
+          <img class="zoomable"
+            loading="lazy"
+            src="resources/final_pipeline.png"
+            alt="DyaGes two-stage architecture with independent RVQ-VAEs and a shared dyadic Transformer">
+        </div>
+
+        <div class="caption">
+          <strong>Figure 2. Overview of DyaGes.</strong>
+          The framework combines independently learned motion
+          representations, style motion conditioning, masked gesture
+          context, interaction-aware acoustic fusion, and depth-wise
+          residual quantization.
+        </div>
+
+      </div>
+
+      <div class="stages">
+
+        <article class="stage">
+
+          <span class="stage-label">STAGE 1</span>
+
+          <h3>Motion Representation Learning</h3>
+
+          <p>
+            Two independent RVQ-VAEs encode holistic hand-body
+            motion into compact latent sequences using temporal
+            compression and hierarchical residual quantization.
+            Each model learns a separate motion prior for its
+            corresponding interlocutor.
+          </p>
+
+        </article>
+
+        <article class="stage">
+
+          <span class="stage-label">STAGE 2</span>
+
+          <h3>Joint Dyadic Gesture Generation</h3>
+
+          <p>
+            Frozen motion encoders provide style representations,
+            while HuBERT extracts features from both audio streams.
+            A shared Transformer predicts both motion sequences,
+            which are reconstructed by their respective frozen decoders.
+          </p>
+
+        </article>
+
+      </div>
+
+    </section>
+
+    <!-- Fusion -->
+    <section class="reveal">
+
+      <div class="section-heading">
+
+        <span class="eyebrow">Inside the Transformer</span>
+
+        <h2>
+          Interaction-Aware
+          <span class="gradient-text">Fusion</span>
+        </h2>
+
+        <p>
+          How can each participant's gestures respond to both
+          sides of an evolving conversation?
+        </p>
+
+      </div>
+
+      <div class="card">
+
+        <div class="framework-image">
+          <img class="zoomable"
+            loading="lazy"
+            src="resources/fusion.png"
+            alt="Interaction-aware fusion using successive cross-attention operations">
+        </div>
+
+        <div class="caption">
+          <strong>Figure 3. Interaction-aware fusion module.</strong>
+          Two successive cross-attention operations integrate
+          complementary interlocutor-ordered audio contexts.
+          Rotary positional embeddings (RoPE) capture temporal
+          relationships between motion queries and acoustic features.
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- Main results -->
+    <section class="reveal" id="results">
+
+      <div class="section-heading">
+
+        <span class="eyebrow">Experiments</span>
+
+        <h2>
+          Quantitative
+          <span class="gradient-text">Results</span>
+        </h2>
+
+        <p>
+          We evaluate DyaGes on Seamless Interaction using
+          3,100 conversational clips covering approximately
+          188 hours, with an 8:1:1 train, validation and test split.
+        </p>
+
+      </div>
+
+      <div class="tabs" aria-label="Select results">
+
+        <button class="tab active"
+          data-panel="mainResults"
+          aria-pressed="true">
+          Main Results
+        </button>
+
+        <button class="tab"
+          data-panel="ablationResults"
+          aria-pressed="false">
+          Ablation Study
+        </button>
+
+      </div>
+
+      <div class="card" id="mainResults">
+
+        <div class="table-scroll">
+
+          <table aria-label="Main quantitative results">
+
+            <thead>
+              <tr>
+                <th rowspan="2">Method</th>
+                <th colspan="3" class="group-one">Interlocutor 1</th>
+                <th colspan="3" class="group-two">Interlocutor 2</th>
+                <th colspan="2" class="group-pair">Dyadic</th>
+              </tr>
+
+              <tr>
+                <th>BA ↑</th>
+                <th>FGD ↓</th>
+                <th>Div ↑</th>
+                <th>BA ↑</th>
+                <th>FGD ↓</th>
+                <th>Div ↑</th>
+                <th>P-FD ↓</th>
+                <th>Δ<sub>User</sub> ↑</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              <tr class="reference">
+                <td>Ground Truth</td>
+                <td>0.556</td><td>–</td><td>7.996</td>
+                <td>0.556</td><td>–</td><td>7.996</td>
+                <td>–</td><td>–</td>
+              </tr>
+
+              <tr>
+                <td>Audio2PhotoReal</td>
+                <td>0.331</td><td>0.449</td><td>4.766</td>
+                <td>0.312</td><td>0.438</td><td>5.025</td>
+                <td>0.837</td><td>+0.26%</td>
+              </tr>
+
+              <tr>
+                <td>DyaDiT</td>
+                <td>0.116</td><td>4.927</td><td>2.755</td>
+                <td>0.136</td><td>4.105</td><td>2.759</td>
+                <td>9.297</td><td>0%</td>
+              </tr>
+
+              <tr class="ours">
+                <td>DyaGes (Ours)</td>
+                <td>0.457</td><td>0.363</td><td>6.641</td>
+                <td>0.453</td><td>0.358</td><td>6.599</td>
+                <td>0.734</td><td>+11.56%</td>
+              </tr>
+
+            </tbody>
+          </table>
+        </div>
+
+        <div class="result-note">
+
+          <strong>Table 1.</strong>
+          DyaGes achieves the best results among the evaluated
+          generative methods across all reported metrics.
+          Ground truth serves as a reference.
+          BA measures beat alignment, FGD measures motion
+          distribution similarity, and Div measures motion diversity.
+          P-FD and Δ<sub>User</sub> evaluate the two motion streams
+          together. Arrows indicate the preferred direction.
+
+        </div>
+
+      </div>
+
+      <div class="card" id="ablationResults" hidden>
+
+        <div class="table-scroll">
+
+          <table aria-label="Ablation study">
+
+            <thead>
+              <tr>
+                <th rowspan="2">Ablation Setting</th>
+                <th colspan="3" class="group-one">Interlocutor 1</th>
+                <th colspan="3" class="group-two">Interlocutor 2</th>
+                <th colspan="2" class="group-pair">Dyadic</th>
+              </tr>
+
+              <tr>
+                <th>BA ↑</th><th>FGD ↓</th><th>Div ↑</th>
+                <th>BA ↑</th><th>FGD ↓</th><th>Div ↑</th>
+                <th>P-FD ↓</th><th>Δ<sub>User</sub> ↑</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              <tr>
+                <td>Shared RVQ-VAE</td>
+                <td>0.434</td><td>0.451</td><td>6.035</td>
+                <td>0.419</td><td>0.473</td><td>5.831</td>
+                <td>0.984</td><td>+9.23%</td>
+              </tr>
+
+              <tr>
+                <td>w/o Interaction Fusion</td>
+                <td>0.410</td><td>0.458</td><td>5.985</td>
+                <td>0.402</td><td>0.462</td><td>5.853</td>
+                <td>0.972</td><td>+1.95%</td>
+              </tr>
+
+              <tr>
+                <td>Single Cross-Attention</td>
+                <td>0.412</td><td>0.431</td><td>6.113</td>
+                <td>0.418</td><td>0.442</td><td>5.982</td>
+                <td>0.925</td><td>+5.62%</td>
+              </tr>
+
+              <tr>
+                <td>w/o Style Conditioning</td>
+                <td><strong>0.463</strong></td>
+                <td>0.426</td><td>5.718</td>
+                <td><strong>0.458</strong></td>
+                <td>0.433</td><td>5.603</td>
+                <td>0.873</td><td>+9.14%</td>
+              </tr>
+
+              <tr>
+                <td>w/o RoPE</td>
+                <td>0.420</td><td>0.393</td><td>6.502</td>
+                <td>0.424</td><td>0.389</td><td>6.406</td>
+                <td>0.817</td><td>+9.86%</td>
+              </tr>
+
+              <tr>
+                <td>w/o Depth-wise RVQ</td>
+                <td>0.441</td><td>0.486</td><td>5.894</td>
+                <td>0.438</td><td>0.503</td><td>5.742</td>
+                <td>1.062</td><td>+8.35%</td>
+              </tr>
+
+              <tr class="ours">
+                <td>Full Model</td>
+                <td>0.457</td><td>0.363</td><td>6.641</td>
+                <td>0.453</td><td>0.358</td><td>6.599</td>
+                <td>0.734</td><td>+11.56%</td>
+              </tr>
+
+            </tbody>
+          </table>
+        </div>
+
+        <div class="result-note">
+          <strong>Table 2.</strong>
+          Removing interaction-aware fusion reduces
+          Δ<sub>User</sub> from +11.56% to +1.95%.
+          Removing depth-wise RVQ produces the largest increase
+          in FGD and P-FD. Removing style conditioning slightly
+          improves BA while reducing motion diversity.
+        </div>
+
+      </div>
+
+      <!-- Visual comparison -->
+      <div class="card comparison">
+
+        <h3>How sensitive is motion to the other participant?</h3>
+
+        <p>
+          User-conditioning gain measures the relative increase
+          in P-FD when partner motions are randomly shuffled.
+          Higher values indicate greater sensitivity to the original pairing.
+        </p>
+
+        <div class="bar-row">
+          <span>Audio2PhotoReal</span>
+          <div class="bar-track">
+            <div class="bar" style="--amount:2.17%"></div>
+          </div>
+          <span class="bar-value">+0.26%</span>
+        </div>
+
+        <div class="bar-row">
+          <span>DyaDiT</span>
+          <div class="bar-track">
+            <div class="bar" style="--amount:0%"></div>
+          </div>
+          <span class="bar-value">0%</span>
+        </div>
+
+        <div class="bar-row">
+          <strong class="gradient-text">DyaGes</strong>
+          <div class="bar-track">
+            <div class="bar ours-bar" style="--amount:96.33%"></div>
+          </div>
+          <span class="bar-value" style="color:var(--accent)">
+            +11.56%
+          </span>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- Qualitative results -->
+    <section class="reveal">
+
+      <div class="section-heading">
+
+        <span class="eyebrow">Visual comparison</span>
+
+        <h2>
+          Qualitative
+          <span class="gradient-text">Results</span>
+        </h2>
+
+        <p>
+          Observe how gesture activity shifts between interlocutors
+          as the conversation progresses.
+        </p>
+
+      </div>
+
+      <div class="card">
+
+        <div class="framework-image">
+
+          <img class="zoomable"
+            loading="lazy"
+            src="resources/qualitative.png"
+            alt="Visual comparison of Ground Truth, DyaGes, Audio2PhotoReal and DyaDiT">
+
+        </div>
+
+        <div class="caption">
+
+          <strong>Figure 4. Qualitative comparison.</strong>
+          Across the illustrated conversation, DyaGes captures
+          outward arm gestures, changes in hand activity and
+          relatively neutral listening postures as participants
+          alternate between speaking and listening.
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Perceptual study -->
+    <section class="reveal" id="study">
+
+      <div class="section-heading">
+
+        <span class="eyebrow">Perceptual evaluation</span>
+
+        <h2>
+          <span class="gradient-text">User Study</span>
+        </h2>
+
+        <p>
+          Participants evaluated the naturalness of individual
+          gestures and the coordination between both interlocutors.
+        </p>
+
+      </div>
+
+      <div class="study-info">
+
+        <div class="card study-item">
+          <h3>30</h3>
+          <p>Participants</p>
+        </div>
+
+        <div class="card study-item">
+          <h3>36</h3>
+          <p>Videos per participant</p>
+        </div>
+
+        <div class="card study-item">
+          <h3>7-point</h3>
+          <p>Likert scale</p>
+        </div>
+
+      </div>
+
+      <div class="card">
+
+        <div class="framework-image">
+
+          <img class="zoomable"
+            loading="lazy"
+            src="resources/userstudy.png"
+            alt="Perceptual evaluation of dyadic interaction and individual motion quality">
+
+        </div>
+
+        <div class="caption">
+
+          <strong>Figure 5. Perceptual evaluation.</strong>
+          Participants rated 30–35-second clips in randomized order.
+          Dyadic evaluations covered joint motion naturalness,
+          turn-taking, interpersonal coordination and listening
+          responsiveness. Individual evaluations covered motion
+          naturalness, speech–gesture alignment and diversity.
+
+        </div>
+
+      </div>
+
+      <div class="study-description">
+
+        Ground-truth motion received the highest average ratings.
+        DyaGes achieved the highest average ratings among generated
+        motions across all criteria. For dyadic interaction, DyaGes
+        significantly outperformed DyaDiT in motion naturalness
+        and listening responsiveness. For individual motion,
+        DyaGes significantly outperformed both baselines across
+        all evaluated criteria.
+
+        <br><br>
+
+        Statistical significance was assessed using paired Wilcoxon
+        signed-rank tests with Holm–Bonferroni correction.
+
+      </div>
+
+    </section>
+
+    <!-- Demo gallery -->
+    <section class="reveal" id="demos">
+
+      <div class="section-heading">
+
+        <span class="eyebrow">Video gallery</span>
+
+        <h2>
+          Explore the
+          <span class="gradient-text">generated gestures</span>
+        </h2>
+
+        <p>
+          Watch examples of simultaneous dyadic gesture generation
+          across different conversational segments.
+        </p>
+
+      </div>
+
+      <div class="demo-controls">
+
+        <button class="demo-choice active"
+          data-index="0" aria-pressed="true">
+          Demo 01
+        </button>
+
+        <button class="demo-choice"
+          data-index="1" aria-pressed="false">
+          Demo 02
+        </button>
+
+        <button class="demo-choice"
+          data-index="2" aria-pressed="false">
+          Demo 03
+        </button>
+
+        <button class="demo-choice"
+          data-index="3" aria-pressed="false">
+          Demo 04
+        </button>
+
+      </div>
+
+      <div class="video-frame">
+
+        <video id="demoVideo"
+          controls playsinline preload="metadata"
+          aria-label="Dyadic gesture demonstration"
+          src="video/demo1.mp4">
+          Your browser does not support HTML video.
+        </video>
+
+      </div>
+
+      <div class="demo-bottom">
+
+        <button class="icon-button" id="prevDemo"
+          aria-label="Previous demonstration">
+          <i class="fa-solid fa-arrow-left"></i>
+        </button>
+
+        <p id="demoCaption" aria-live="polite">
+          Conversation 01 · DyaGes
+        </p>
+
+        <button class="icon-button" id="nextDemo"
+          aria-label="Next demonstration">
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+
+      </div>
+
+    </section>
+
+    <!-- Citation -->
+    <section class="reveal" id="citation">
+
+      <div class="section-heading">
+
+        <span class="eyebrow">Citation</span>
+
+        <h2>
+          Cite <span class="gradient-text">DyaGes</span>
+        </h2>
+
+        <p>
+          If you find this work useful in your research,
+          please consider citing our manuscript.
+        </p>
+
+      </div>
+
+      <div class="citation">
+
+        <div class="citation-top">
+
+          <span>
+            <i class="fa-solid fa-code"></i>
+            &nbsp; BibTeX
+          </span>
+
+          <button class="copy-btn" id="copyBib">
+            <i class="fa-regular fa-copy"></i>
+            Copy
+          </button>
+
+        </div>
+
+        <!-- Update publication metadata after release. -->
+        <pre id="bibtex">@unpublished{liu_dyages,
+  title  = {DyaGes: A Unified Model for Simultaneous
+            Dyadic Gesture Generation},
+  author = {Liu, Lanmiao and Ghaleb, Esam and
+            {Özyürek}, Aslı and Yumak, Zerrin},
+  note   = {Manuscript}
+}</pre>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer>
+
+    <a class="logo" href="#top">
+      <span class="gradient-text">DyaGes</span>
+    </a>
+
+    <p>
+      Max Planck Institute for Psycholinguistics ·
+      Donders Institute · Utrecht University
+    </p>
+
+    <p style="margin-top:8px">
+      <a href="mailto:lanmiao.liu@mpi.nl">
+        <i class="fa-regular fa-envelope"></i>
+        lanmiao.liu@mpi.nl
+      </a>
+    </p>
+
+  </footer>
+
+  <button class="icon-button" id="backTop"
+    aria-label="Back to top">
+    <i class="fa-solid fa-arrow-up"></i>
+  </button>
+
+  <dialog id="imageViewer">
+
+    <button class="icon-button" id="closeViewer"
+      aria-label="Close image">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+
+    <img id="viewerImage" alt="">
+
+  </dialog>
+
+  <script>
+    // Theme
+    const root = document.documentElement;
+    const themeToggle = document.getElementById("themeToggle");
+
+    function setTheme(theme) {
+      root.dataset.theme = theme;
+
+      themeToggle.innerHTML = theme === "dark"
+        ? '<i class="fa-solid fa-sun"></i>'
+        : '<i class="fa-solid fa-moon"></i>';
+
+      themeToggle.setAttribute(
+        "aria-label",
+        theme === "dark" ? "Use light mode" : "Use dark mode"
+      );
+
+      try {
+        localStorage.setItem("dyages-theme", theme);
+      } catch {}
+    }
+
+    let initialTheme = "light";
+
+    try {
+      initialTheme = localStorage.getItem("dyages-theme") || "light";
+    } catch {}
+
+    setTheme(initialTheme);
+
+    themeToggle.addEventListener("click", () => {
+      setTheme(root.dataset.theme === "dark" ? "light" : "dark");
+    });
+
+    // Decorative audio waveform
+    const wave = document.getElementById("wave");
+
+    for (let i = 0; i < 36; i++) {
+      const bar = document.createElement("span");
+
+      bar.style.height =
+        (5 + Math.abs(Math.sin(i * .76)) * 13) + "px";
+
+      bar.style.background =
+        `hsl(${220 + i * 1.35}, 80%, 65%)`;
+
+      bar.style.animationDelay =
+        `${-i * .13}s`;
+
+      bar.style.animationDuration =
+        `${.6 + (i % 7) * .12}s`;
+
+      wave.appendChild(bar);
+    }
+
+    // Scroll reveal
+    if ("IntersectionObserver" in window) {
+      root.classList.add("js");
+
+      const revealObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("visible");
+            revealObserver.unobserve(entry.target);
+          }
+        });
+      }, {
+        threshold: 0,
+        rootMargin: "0px 0px -35px 0px"
+      });
+
+      document.querySelectorAll(".reveal").forEach(section => {
+        revealObserver.observe(section);
+      });
+    }
+
+    // Scroll progress and navigation
+    const progress = document.getElementById("progress");
+    const backTop = document.getElementById("backTop");
+    const navLinks = document.querySelectorAll(".nav-links a");
+
+    function updateScroll() {
+      const height =
+        document.documentElement.scrollHeight - window.innerHeight;
+
+      progress.style.width =
+        `${height > 0 ? Math.min(100,window.scrollY/height*100) : 0}%`;
+
+      backTop.classList.toggle("show", window.scrollY > 500);
+
+      let current = "";
+
+      navLinks.forEach(link => {
+        const target = document.querySelector(link.hash);
+
+        if (target && target.getBoundingClientRect().top <= 150) {
+          current = link.hash;
+        }
+      });
+
+      navLinks.forEach(link => {
+        link.classList.toggle("active", link.hash === current);
+      });
+    }
+
+    window.addEventListener("scroll",updateScroll,{passive:true});
+    window.addEventListener("resize",updateScroll);
+    updateScroll();
+
+    backTop.addEventListener("click", () => {
+      window.scrollTo({top:0,behavior:"smooth"});
+    });
+
+    // Main results and ablation tabs
+    const tabs = document.querySelectorAll(".tab");
+
+    tabs.forEach(tab => {
+      tab.addEventListener("click", () => {
+        tabs.forEach(item => {
+          const selected = item === tab;
+
+          item.classList.toggle("active",selected);
+          item.setAttribute("aria-pressed",String(selected));
+
+          document.getElementById(item.dataset.panel).hidden =
+            !selected;
+        });
+      });
+    });
+
+    // Video gallery
+    const demos = [
+      {
+        src: "video/demo1.mp4",
+        title: "Conversation 01 · DyaGes"
+      },
+      {
+        src: "video/demo2.mp4",
+        title: "Conversation 02 · DyaGes"
+      },
+      {
+        src: "video/demo3.mp4",
+        title: "Conversation 03 · DyaGes"
+      },
+      {
+        src: "video/demo4.mp4",
+        title: "Conversation 04 · DyaGes"
+      }
+    ];
+
+    const demoVideo = document.getElementById("demoVideo");
+    const demoCaption = document.getElementById("demoCaption");
+    const choices = document.querySelectorAll(".demo-choice");
+
+    let currentDemo = 0;
+
+    function selectDemo(index) {
+      currentDemo = (index + demos.length) % demos.length;
+
+      const wasPlaying = !demoVideo.paused;
+
+      demoVideo.pause();
+      demoVideo.src = demos[currentDemo].src;
+      demoVideo.load();
+
+      demoCaption.textContent = demos[currentDemo].title;
+
+      choices.forEach((choice,i) => {
+        choice.classList.toggle("active",i === currentDemo);
+
+        choice.setAttribute(
+          "aria-pressed",
+          String(i === currentDemo)
+        );
+      });
+
+      if (wasPlaying) {
+        demoVideo.play().catch(() => {});
+      }
+    }
+
+    choices.forEach(choice => {
+      choice.addEventListener("click", () => {
+        selectDemo(Number(choice.dataset.index));
+      });
+    });
+
+    document.getElementById("prevDemo")
+      .addEventListener("click", () => selectDemo(currentDemo - 1));
+
+    document.getElementById("nextDemo")
+      .addEventListener("click", () => selectDemo(currentDemo + 1));
+
+    // Pause other videos when one starts playing
+    const videos = document.querySelectorAll("video");
+
+    videos.forEach(video => {
+      video.addEventListener("play", () => {
+        videos.forEach(other => {
+          if (other !== video) other.pause();
+        });
+      });
+
+      const showVideoError = () => {
+        if (video.parentElement.querySelector(".missing-media")) return;
+
+        const message = document.createElement("p");
+        message.className = "missing-media";
+        message.textContent = "This video is currently unavailable.";
+
+        video.insertAdjacentElement("afterend",message);
+      };
+
+      video.addEventListener("error",showVideoError);
+
+      video.addEventListener("loadedmetadata",() => {
+        video.parentElement.querySelector(".missing-media")?.remove();
+      });
+
+      if (video.error) showVideoError();
+    });
+
+    // Figure lightbox
+    const viewer = document.getElementById("imageViewer");
+    const viewerImage = document.getElementById("viewerImage");
+
+    document.querySelectorAll(".zoomable").forEach(image => {
+      image.tabIndex = 0;
+      image.setAttribute("role","button");
+
+      const openImage = () => {
+        viewerImage.src = image.src;
+        viewerImage.alt = image.alt;
+        viewer.showModal();
+      };
+
+      image.addEventListener("click",openImage);
+
+      image.addEventListener("keydown",event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openImage();
+        }
+      });
+
+      const showImageError = () => {
+        if (!image.isConnected) return;
+
+        const message = document.createElement("div");
+        message.className = "missing-media";
+        message.textContent = image.alt + " — Figure unavailable.";
+
+        image.replaceWith(message);
+      };
+
+      image.addEventListener("error",showImageError);
+
+      if (image.complete && !image.naturalWidth) {
+        showImageError();
+      }
+    });
+
+    document.getElementById("closeViewer")
+      .addEventListener("click", () => viewer.close());
+
+    viewer.addEventListener("click",event => {
+      if (event.target === viewer) viewer.close();
+    });
+
+    // BibTeX copy
+    const copyButton = document.getElementById("copyBib");
+
+    copyButton.addEventListener("click",async () => {
+      const bib = document.getElementById("bibtex");
+
+      try {
+        await navigator.clipboard.writeText(bib.textContent);
+
+        copyButton.innerHTML =
+          '<i class="fa-solid fa-check"></i> Copied!';
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(bib);
+
+        const selection = window.getSelection();
+
+        selection.removeAllRanges();
+        selection.addRange(range);
+
+        copyButton.textContent = "Selected — press Ctrl/Cmd+C";
+      }
+
+      setTimeout(() => {
+        copyButton.innerHTML =
+          '<i class="fa-regular fa-copy"></i> Copy';
+      },2500);
+    });
+  </script>
+
+</body>
+</html>

@@ -1272,7 +1272,14 @@
         transform: none;
       }
     }
-  </style>
+  
+.pdfplot{margin:0 auto;max-width:1000px;color:#192342;background:white}
+.pdfplot+.pdfplot{border-top:1px solid #dfe4ef;margin-top:24px;padding-top:16px}
+.pdfplot figcaption{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;font-size:clamp(13px,2vw,17px)}
+.pdfplot a{color:#5542c1;font-size:13px;white-space:nowrap}
+.plot canvas,.plot object{display:block;width:100%;height:auto}
+.plot object{height:clamp(260px,45vw,540px);border:0}
+</style>
 </head>
 
 <body id="top">
@@ -1424,7 +1431,7 @@
 
           <div class="teaser-image">
             <img class="zoomable"
-              src="resources/teaser.png"
+              src="resources/teaser.svg"
               alt="DyaGes generates coordinated gestures for two interlocutors">
           </div>
 
@@ -1484,7 +1491,7 @@
       <div class="video-frame">
         <video controls playsinline preload="metadata"
           aria-label="DyaGes method overview"
-          poster="resources/teaser.png"
+          poster="resources/teaser.svg"
           src="video/narrated video of DyaGes.mp4">
           Your browser does not support HTML video.
         </video>
@@ -1662,7 +1669,7 @@
         <div class="framework-image">
           <img class="zoomable"
             loading="lazy"
-            src="resources/final_pipeline.png"
+            src="resources/pipeline-final.svg"
             alt="DyaGes two-stage architecture with independent RVQ-VAEs and a shared dyadic Transformer">
         </div>
 
@@ -1735,10 +1742,7 @@
       <div class="card">
 
         <div class="framework-image">
-          <img class="zoomable"
-            loading="lazy"
-            src="resources/fusion.png"
-            alt="Interaction-aware fusion using successive cross-attention operations">
+          <figure class="pdfplot"><figcaption><strong>Interaction-aware fusion</strong><a href="resources/interaction.pdf" target="_blank" rel="noopener">Open PDF ↗</a></figcaption><div class="plot" role="img" aria-label="Interaction-aware fusion"></div></figure>
         </div>
 
         <div class="caption">
@@ -2019,7 +2023,7 @@
 
           <img class="zoomable"
             loading="lazy"
-            src="resources/qualitative.png"
+            src="resources/qu.drawio.svg"
             alt="Visual comparison of Ground Truth, DyaGes, Audio2PhotoReal and DyaDiT">
 
         </div>
@@ -2078,10 +2082,9 @@
 
         <div class="framework-image">
 
-          <img class="zoomable"
-            loading="lazy"
-            src="resources/userstudy.png"
-            alt="Perceptual evaluation of dyadic interaction and individual motion quality">
+          <figure class="pdfplot"><figcaption><strong>Dyadic interaction</strong><a href="resources/dyadic_ratings_significance.pdf" target="_blank" rel="noopener">Open PDF ↗</a></figcaption><div class="plot" role="img" aria-label="Dyadic interaction"></div></figure>
+<figure class="pdfplot"><figcaption><strong>Interlocutor 1</strong><a href="resources/interlocutor_1_ratings_significance.pdf" target="_blank" rel="noopener">Open PDF ↗</a></figcaption><div class="plot" role="img" aria-label="Interlocutor 1"></div></figure>
+<figure class="pdfplot"><figcaption><strong>Interlocutor 2</strong><a href="resources/interlocutor_2_ratings_significance.pdf" target="_blank" rel="noopener">Open PDF ↗</a></figcaption><div class="plot" role="img" aria-label="Interlocutor 2"></div></figure>
 
         </div>
 
@@ -2153,10 +2156,7 @@
           Demo 03
         </button>
 
-        <button class="demo-choice"
-          data-index="3" aria-pressed="false">
-          Demo 04
-        </button>
+        
 
       </div>
 
@@ -2420,10 +2420,6 @@
       {
         src: "video/demo3.mp4",
         title: "Conversation 03 · DyaGes"
-      },
-      {
-        src: "video/demo4.mp4",
-        title: "Conversation 04 · DyaGes"
       }
     ];
 
@@ -2576,5 +2572,34 @@
     });
   </script>
 
+<script type="module">
+const base="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/";
+async function renderPlot(fig){
+  const url=fig.querySelector("a").href, box=fig.querySelector(".plot");
+  try{
+    const pdf=await import(base+"pdf.min.mjs");
+    pdf.GlobalWorkerOptions.workerSrc=base+"pdf.worker.min.mjs";
+    const doc=await pdf.getDocument(url).promise;
+    for(let i=1;i<=doc.numPages;i++){
+      const page=await doc.getPage(i);
+      const size=page.getViewport({scale:1});
+      const viewport=page.getViewport({scale:Math.min(2300/size.width,3400/size.height)});
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.ceil(viewport.width);
+      canvas.height=Math.ceil(viewport.height);
+      await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+      box.append(canvas);
+    }
+    await doc.destroy();
+  }catch{
+    const obj=document.createElement("object");
+    obj.type="application/pdf";
+    obj.data=url+"#toolbar=0&view=Fit";
+    obj.textContent="Use Open PDF above to view this figure.";
+    box.replaceChildren(obj);
+  }
+}
+document.querySelectorAll(".pdfplot").forEach(renderPlot);
+</script>
 </body>
 </html>
